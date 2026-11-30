@@ -1,0 +1,50 @@
+@startuml horalis-c3
+!include <C4/C4_Component.puml>
+
+LAYOUT_WITH_LEGEND()
+
+title Diagrama de Componentes (C3) — Container da Aplicação Web & API (Horalis)
+
+Container(nginx, "Nginx", "Nginx 1.27.5", "Proxy reverso para o painel web e API REST.")
+ContainerDb(postgres, "PostgreSQL", "PostgreSQL 16 (RDS)", "Banco único no schema public com tenant_id.")
+ContainerDb(redis, "Redis", "Redis 7.2 (ElastiCache)", "Sessões web, cache e rate limiting.")
+ContainerDb(s3, "Object Storage S3", "Amazon S3", "Bucket privado horalis-anexos.")
+System_Ext(sentry, "Sentry", "Monitoramento de erros.")
+
+Container_Boundary(app, "Aplicação Web & API (PHP 8.2 / Laravel 10)") {
+    Component(painel_ctrl, "Controllers Web & Views Blade", "Laravel Controllers + Blade", "LoginController, AgendaController, AgendamentoController, PacienteController, AnexoController, ProfissionalController e ListaEsperaController.")
+    Component(api_ctrl, "Controllers API v1 & Resources", "Laravel API Controllers", "AuthController, HorarioController, Api\\V1\\AgendamentoController e AgendamentoResource (/api/v1/*).")
+    Component(tenancy, "Identificação e Escopo Multi-tenant", "Middleware + Global Scope", "IdentificarTenant, TenantContext, BelongsToTenant e TenantScope; isola consultas por tenant_id.")
+    Component(disponibilidade, "Serviço de Disponibilidade", "App\\Agenda\\Disponibilidade", "Calcula horários livres, detecta conflitos e valida bloqueios e feriados.")
+    Component(anexos, "Armazenamento de Anexos", "App\\Anexos\\ArmazenamentoAnexos", "Faz upload ao S3 em path por tenant/agendamento e emite temporaryUrl (10 min).")
+    Component(criptografia, "Criptografia e Blind Index", "HashCpf + Casts encrypted", "Gera HMAC-SHA256 para busca de CPF sem expor CPF e notas clínicas cifrados.")
+    Component(eventos, "Eventos e Listeners de Status", "Laravel Events / Listeners", "AgendamentoStatusAlterado aciona RegistrarMudancaDeStatus e AvisarListaEspera.")
+    Component(models, "Modelos de Domínio (Eloquent)", "Eloquent ORM", "Tenant, User, Paciente, Profissional, Servico, Disponibilidade, Bloqueio, Agendamento, Anexo e ListaEspera.")
+    Component(handler, "Tratamento de Exceções", "App\\Exceptions\\Handler", "Captura exceções não tratadas e encaminha ao Sentry.")
+}
+
+Rel(nginx, painel_ctrl, "Rotas web (/agenda, /pacientes, /anexos)", "FastCGI")
+Rel(nginx, api_ctrl, "Rotas REST (/api/v1/*) e /health", "FastCGI")
+
+Rel(painel_ctrl, tenancy, "Aplica sessão auth + tenant")
+Rel(api_ctrl, tenancy, "Aplica auth:sanctum + tenant")
+Rel(painel_ctrl, disponibilidade, "Consulta bloqueios e conflitos")
+Rel(api_ctrl, disponibilidade, "Calcula horários livres e valida conflitos")
+Rel(painel_ctrl, anexos, "Solicita upload e URL temporária")
+Rel(painel_ctrl, criptografia, "Busca e valida duplicidade de CPF via hash")
+
+Rel(painel_ctrl, models, "Lê e persiste entidades")
+Rel(api_ctrl, models, "Lê e persiste agendamentos/tokens")
+Rel(tenancy, models, "Aplica TenantScope e preenche tenant_id")
+Rel(disponibilidade, models, "Consulta disponibilidades, bloqueios e agendamentos")
+Rel(models, criptografia, "Calcula cpf_hash ao salvar CPF")
+Rel(models, eventos, "Dispara AgendamentoStatusAlterado em alterarStatus()")
+Rel(eventos, models, "Atualiza ListaEspera.avisado_em")
+
+Rel(models, postgres, "Executa queries SQL filtradas por tenant_id", "PDO pgsql")
+Rel(painel_ctrl, redis, "Persiste sessão web", "Predis")
+Rel(api_ctrl, redis, "Aplica rate limit (60 req/min)", "Predis")
+Rel(anexos, s3, "Envia arquivos e assina URLs temporárias", "S3 API")
+Rel(handler, sentry, "Reporta exceções", "HTTPS / JSON")
+
+@enduml
