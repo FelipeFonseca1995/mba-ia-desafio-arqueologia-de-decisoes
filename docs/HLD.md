@@ -159,7 +159,7 @@ Todas as tabelas residem no schema `public` do PostgreSQL ([ADR-012](adrs/ADR-01
 
 - **Camada web stateless:** Sessões no Redis ([ADR-010](adrs/ADR-010-externalizacao-de-sessoes-no-redis.md)) e anexos no S3 ([ADR-009](adrs/ADR-009-armazenamento-de-anexos-no-s3-com-url-pre-assinada.md)) permitem escalar horizontalmente os contêineres `app` atrás do Load Balancer ([ADR-008](adrs/ADR-008-migracao-para-aws-multi-instancia-e-scheduler-dedicado.md)), respeitando o `TrustProxies = '*'`.
 - **Assincronismo:** O disparo de notificações externas (Meta WhatsApp / Twilio) roda fora do ciclo HTTP e fora do `scheduler`, permitindo aumentar paralelismo via réplicas do `worker` na fila `notificacoes` ([ADR-004](adrs/ADR-004-processamento-assincrono-de-lembretes-com-redis.md)).
-- **Banco e busca:** A unificação em schema único ([ADR-012](adrs/ADR-012-unificacao-multi-tenant-em-schema-unico-com-tenant-id.md)) resolveu o gargalo de O(N) em deploys e reduziu metadados/conexões no RDS; contudo, todas as clínicas ainda compartilham uma única instância PostgreSQL e a busca de pacientes por nome usa `ilike` no próprio banco (após rejeição do Meilisearch em [ADR-013](adrs/ADR-013-busca-de-pacientes-com-scout-e-meilisearch.md)).
+- **Banco e busca:** A unificação em schema único ([ADR-012](adrs/ADR-012-unificacao-multi-tenant-em-schema-unico-com-tenant-id.md)) resolveu o gargalo de O(N) em deploys e reduziu metadados/conexões no RDS; contudo, todas as clínicas ainda compartilham uma única instância PostgreSQL e a busca de pacientes por nome é executada diretamente no banco via `ilike`.
 
 ---
 
