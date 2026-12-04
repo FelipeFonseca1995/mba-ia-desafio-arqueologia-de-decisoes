@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2020-03-10
-- **Amended by:** [ADR-014: WhatsApp Cloud API direta como canal principal com fallback para SMS](ADR-014-whatsapp-cloud-api-principal-com-fallback-sms.md)
+- **Amended by:** [ADR-013: WhatsApp Cloud API direta como canal principal com fallback para SMS](ADR-013-whatsapp-cloud-api-principal-com-fallback-sms.md)
 - **Relates to:** [ADR-004: Processamento assíncrono de lembretes com filas no Redis e worker dedicado](ADR-004-processamento-assincrono-de-lembretes-com-redis.md)
 
 ## Contexto

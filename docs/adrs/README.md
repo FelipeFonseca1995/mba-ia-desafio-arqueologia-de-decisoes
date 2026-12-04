@@ -14,7 +14,7 @@ Pontos em que as fontes não explicam o motivo ou as alternativas avaliadas est�
 | 002 | [Isolamento multi-tenant por schema PostgreSQL por clínica](ADR-002-isolamento-multi-tenant-por-schema-postgres.md) | Superseded | 2019-04-02 | superseded by ADR-012 |
 | 003 | [Rastreamento de erros e exceções com Sentry](ADR-003-rastreamento-de-erros-com-sentry.md) | Accepted | 2019-09-10 | relates to ADR-001 |
 | 004 | [Processamento assíncrono de lembretes com filas no Redis e worker dedicado](ADR-004-processamento-assincrono-de-lembretes-com-redis.md) | Accepted | 2020-02-12 | relates to ADR-005, ADR-010 |
-| 005 | [Abstração `CanalLembrete` e adoção de SMS via Twilio](ADR-005-abstracao-canal-lembrete-e-sms-twilio.md) | Accepted | 2020-03-10 | amended by ADR-014; relates to ADR-004 |
+| 005 | [Abstração `CanalLembrete` e adoção de SMS via Twilio](ADR-005-abstracao-canal-lembrete-e-sms-twilio.md) | Accepted | 2020-03-10 | amended by ADR-013; relates to ADR-004 |
 | 006 | [API REST versionada na URL (`/api/v1`) dentro do monólito](ADR-006-api-rest-versionada-no-monolito.md) | Accepted | 2021-02-17 | relates to ADR-001, ADR-007 |
 | 007 | [Autenticação da API do paciente com tokens opacos via Laravel Sanctum](ADR-007-autenticacao-api-com-laravel-sanctum.md) | Accepted | 2021-02-17 | depends on ADR-006 |
 | 008 | [Migração da VPS única para infraestrutura AWS multi-instância com scheduler dedicado](ADR-008-migracao-para-aws-multi-instancia-e-scheduler-dedicado.md) | Accepted | 2021-06-07 | relates to ADR-004 |
@@ -22,8 +22,7 @@ Pontos em que as fontes não explicam o motivo ou as alternativas avaliadas est�
 | 010 | [Externalização de sessões web no Redis](ADR-010-externalizacao-de-sessoes-no-redis.md) | Accepted | 2021-08-17 | depends on ADR-008; relates to ADR-004 |
 | 011 | [Criptografia em nível de campo de CPF e notas clínicas com busca via HMAC-SHA256](ADR-011-criptografia-em-campo-e-hash-hmac-para-cpf.md) | Accepted | 2022-05-04 | relates to ADR-012 |
 | 012 | [Unificação multi-tenant em schema único (`public`) com `tenant_id` e escopo global](ADR-012-unificacao-multi-tenant-em-schema-unico-com-tenant-id.md) | Accepted | 2022-05-20 | supersedes ADR-002; depends on ADR-011 |
-| 013 | [Busca textual de pacientes com Laravel Scout e Meilisearch](ADR-013-busca-de-pacientes-com-scout-e-meilisearch.md) | Rejected | 2023-06-06 | relates to ADR-001 |
-| 014 | [WhatsApp Cloud API direta como canal principal com fallback para SMS](ADR-014-whatsapp-cloud-api-principal-com-fallback-sms.md) | Accepted | 2023-09-12 | amends ADR-005 |
+| 013 | [WhatsApp Cloud API direta como canal principal com fallback para SMS](ADR-013-whatsapp-cloud-api-principal-com-fallback-sms.md) | Accepted | 2023-09-12 | amends ADR-005 |
 
 ---
 
@@ -43,12 +42,10 @@ flowchart TD
     ADR010["ADR-010: Sessões web no Redis"]
     ADR011["ADR-011: Criptografia em campo + HMAC-SHA256"]
     ADR012["ADR-012: Multi-tenancy schema único com tenant_id"]
-    ADR013["ADR-013: Busca com Scout + Meilisearch (Rejected)"]
-    ADR014["ADR-014: WhatsApp Cloud API + fallback SMS"]
+    ADR013["ADR-013: WhatsApp Cloud API + fallback SMS"]
 
     ADR003 -->|relates to| ADR001
     ADR006 -->|relates to| ADR001
-    ADR013 -->|relates to| ADR001
     ADR007 -->|depends on| ADR006
     ADR005 -->|relates to| ADR004
     ADR008 -->|relates to| ADR004
@@ -57,7 +54,7 @@ flowchart TD
     ADR010 -->|depends on| ADR008
     ADR012 -->|supersedes| ADR002
     ADR012 -->|depends on| ADR011
-    ADR014 -->|amends| ADR005
+    ADR013 -->|amends| ADR005
 ```
 
 ---
@@ -89,3 +86,7 @@ Pela regra dos **3 Es** — uma decisão arquitetural precisa ser **Estrutural**
 6. **Evento interno `AgendamentoStatusAlterado` e listeners síncronos no Laravel**
    - **Evidências:** Commits `8aad4ed19f20dd9810bcc786988511cd9442b0ff` (2022-10-04), `9c5c3ab1cb193d5c8adb19698500904d81600284` (2022-10-06) e `3f249420ac7606110f1b7816dbcbea99f174ee0b` (2023-11-14).
    - **Justificativa (3 Es):** Embora seja um mecanismo de desacoplamento interno reutilizado entre log de auditoria e aviso da lista de espera, não atende com clareza aos critérios **estrutural** e **estável** de uma ADR de arquitetura de sistema — executa de forma síncrona no mesmo processo HTTP, sem nova fronteira de mensageria ou persistência, e é reversível localmente.
+
+7. **Experimento temporário (PoC) de busca textual com Laravel Scout e Meilisearch**
+   - **Evidências:** Commits `a08461fc0cb50af41cc54b34c174871369376799` (2023-05-16), `0494bd3dd45e5b63bbc1907479ce7c6f4a39c626` (2023-05-16) e `8629f57bfac93805951caaa655e00a959f5058b8` (2023-05-18), integralmente revertidos pelos commits `a9de541185860b5e164fdb14b2c329185673d6e7`, `307e5646c83b09b9c5473f5ad69b03268945080b` e `c99efbbac1a1724a64b197d73d141070b8cf849b` (2023-06-06); histórico em `contexto/slack/geral.md` (2023-05-09 a 2023-06-07).
+   - **Justificativa (3 Es):** Falha no critério **estável** (e não consolidou mudança **estrutural** permanente). Tratou-se de uma prova de conceito combinada para durar duas semanas, revertida integralmente antes de virar arquitetura de produção porque o ganho para o volume atual (~30 mil pacientes na maior clínica) não justificava manter mais um serviço stateful. O sistema permaneceu com a busca `ilike` diretamente no PostgreSQL.

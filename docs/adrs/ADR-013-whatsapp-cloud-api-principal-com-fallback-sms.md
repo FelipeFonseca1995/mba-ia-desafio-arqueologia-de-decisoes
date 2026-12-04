@@ -1,4 +1,4 @@
-# ADR-014: WhatsApp Cloud API direta como canal principal com fallback para SMS
+# ADR-013: WhatsApp Cloud API direta como canal principal com fallback para SMS
 
 - **Status:** Accepted
 - **Date:** 2023-09-12

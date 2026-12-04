@@ -29,7 +29,7 @@ Os serviços de suporte são:
 - **PostgreSQL 16** (Amazon RDS em produção; `postgres:16.15-alpine` no Compose): banco único compartilhado no schema `public` com isolamento lógico por `tenant_id` ([ADR-012](adrs/ADR-012-unificacao-multi-tenant-em-schema-unico-com-tenant-id.md)).
 - **Redis 7** (Amazon ElastiCache em produção; `redis:7.2.16-alpine` no Compose): broker de filas (`QUEUE_CONNECTION=redis`), armazenamento de sessões web (`SESSION_DRIVER=redis`, [ADR-010](adrs/ADR-010-externalizacao-de-sessoes-no-redis.md)), cache/locks de deduplicação (`CACHE_DRIVER=redis`) e rate limiting da API.
 - **Object Storage S3** (Amazon S3 em produção; `adobe/s3mock:4.7.0` em dev, bucket `horalis-anexos`): armazenamento privado de anexos acessados por URL pré-assinada ([ADR-009](adrs/ADR-009-armazenamento-de-anexos-no-s3-com-url-pre-assinada.md)).
-- **Integrações externas:** Meta WhatsApp Cloud API (`graph.facebook.com`) e Twilio SMS API (`api.twilio.com`) para envio de lembretes ([ADR-014](adrs/ADR-014-whatsapp-cloud-api-principal-com-fallback-sms.md)), além do **Sentry** (`sentry/sentry-laravel` v4) para rastreamento de erros ([ADR-003](adrs/ADR-003-rastreamento-de-erros-com-sentry.md)).
+- **Integrações externas:** Meta WhatsApp Cloud API (`graph.facebook.com`) e Twilio SMS API (`api.twilio.com`) para envio de lembretes ([ADR-013](adrs/ADR-013-whatsapp-cloud-api-principal-com-fallback-sms.md)), além do **Sentry** (`sentry/sentry-laravel` v4) para rastreamento de erros ([ADR-003](adrs/ADR-003-rastreamento-de-erros-com-sentry.md)).
 
 Diagramas C4 correspondentes ao estado atual estão disponíveis em [`docs/c4/`](c4/): [C1](c4/horalis-c1.puml), [C2](c4/horalis-c2.puml) e [C3](c4/horalis-c3.puml).
 
@@ -99,7 +99,7 @@ Dentro do contêiner da aplicação (`app/`), os módulos estão organizados por
    - Tenta `WhatsAppCloud` (`graph.facebook.com/v18.0/{phone_number_id}/messages`) se `paciente.aceita_whatsapp == true` e houver telefone válido;
    - Em caso de ausência de opt-in ou erro HTTP/timeout, registra `Log::warning` e faz fallback para `SmsTwilio` (`api.twilio.com`);
    - Se ambos falharem, lança `FalhaNoEnvioDoLembrete` para retentativa (ou registro em `failed_jobs` após 3 tentativas).
-4. Em caso de sucesso, grava `lembrete_enviado_em = now()` ([ADR-014](adrs/ADR-014-whatsapp-cloud-api-principal-com-fallback-sms.md)).
+4. Em caso de sucesso, grava `lembrete_enviado_em = now()` ([ADR-013](adrs/ADR-013-whatsapp-cloud-api-principal-com-fallback-sms.md)).
 
 ---
 
