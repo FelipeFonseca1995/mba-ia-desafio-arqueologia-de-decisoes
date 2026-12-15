@@ -6,9 +6,9 @@
 
 ## Contexto
 
-Desde o MVP de 2019, todo o Horalis rodava em uma única VPS gerenciada manualmente via `scripts/deploy.sh`, cron do host (`scripts/crontab`) e Supervisor, com PostgreSQL e aplicação no mesmo servidor. Com o crescimento da base de clínicas, da carga de agendamentos e a entrada do app mobile em 2021, o time migrou a operação para a AWS em junho de 2021 (encerrando a VPS em 30/06/2021) e passou a operar múltiplas instâncias da aplicação atrás de um balanceador de carga, com banco e cache gerenciados e contêineres separados para `app`, `worker` e `scheduler`.
+Desde o MVP de 2019, todo o Horalis rodava em uma única VPS com `scripts/deploy.sh`, cron do host (`scripts/crontab`) e Supervisor, com PostgreSQL e aplicação no mesmo servidor (`docs/ARQUITETURA.md`). Em 2021-06-07, Rafael Lima registrou no canal `#arquitetura` que a migração da VPS para a AWS (RDS, ElastiCache, aplicação e worker) havia sido concluída na sexta-feira anterior e que a VPS seria desligada em 30/06/2021, acompanhada de commits de adaptação para balanceador de carga (`TrustProxies`, `LOG_CHANNEL=stderr`, `/health`), remoção dos scripts de VPS e contêiner dedicado para o `scheduler`.
 
-**Needs Input:** As fontes registram a conclusão da migração no canal `#arquitetura` e os commits de adaptação técnica, mas não registram por que a AWS foi escolhida em detrimento de outros provedores de nuvem ou de escala vertical da VPS, nem detalhes da orquestração usada em produção (ECS, EKS, EC2 com Docker, etc.).
+**Needs Input:** As fontes não registram o motivo que levou à migração da VPS para a AWS — o único rastro em `contexto/slack/arquitetura.md` (2021-06-07) apenas comunica que a migração terminou, sem informar a motivação. Também não há registro sobre por que a AWS foi escolhida em detrimento de outros provedores de nuvem ou de manter a VPS, nem sobre a orquestração usada em produção (ECS, EKS, EC2 com Docker, etc.).
 
 ## Opções consideradas
 
@@ -23,13 +23,14 @@ Migrar o ambiente de produção da VPS única para a AWS utilizando RDS (Postgre
 
 ### Positivas
 
-- Desacoplou banco de dados, cache/filas, scheduler, worker e instâncias web, permitindo escalar a aplicação para múltiplas instâncias atrás de balanceador.
-- Eliminou manutenção manual de servidor único (disco cheio por dumps antigos, crontab de host e script SSH artesanal).
+- Desacoplou banco de dados (RDS), cache/filas (ElastiCache), `scheduler`, `worker` e instâncias web, permitindo executar múltiplas instâncias da aplicação atrás de um balanceador de carga (confirmado em `2021-08-10` e no postmortem de `2022-04-12`).
+- Removeu os scripts locais de operação em VPS (`scripts/deploy.sh`, `scripts/crontab` e `scripts/supervisor/horalis-worker.conf`) em favor do agendamento em contêiner dedicado (`scheduler`) e verificação de saúde via `/health`.
 
 ### Negativas
 
-- Ao subir a segunda instância da aplicação em agosto de 2021, dependências implícitas de estado local (anexos em disco e sessões em arquivo) quebraram imediatamente, exigindo migração urgente de anexos para o S3 (ADR-009) e sessões para o Redis (ADR-010).
-- Aumentou a complexidade de rede, gestão de conexões no RDS (que se tornou preocupação citada na reunião de 2022-05-20) e custo recorrente de infraestrutura em nuvem.
+- Ao subir a segunda instância da aplicação em agosto de 2021, dependências implícitas de estado local (anexos em disco e sessões em arquivo) quebraram imediatamente, exigindo migração urgente de anexos para o S3 ([ADR-009](ADR-009-armazenamento-de-anexos-no-s3-com-url-pre-assinada.md)) e sessões para o Redis ([ADR-010](ADR-010-externalizacao-de-sessoes-no-redis.md)).
+- O limite de conexões do RDS passou a ser uma preocupação operacional explícita (citada na ata `contexto/atas/2022-05-20-reuniao-tenancy.md`).
+- **Needs Input:** Outras consequências operacionais ou financeiras da migração para a AWS não estão registradas nas fontes.
 
 ## Evidências
 
