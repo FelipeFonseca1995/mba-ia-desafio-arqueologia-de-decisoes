@@ -9,7 +9,7 @@ Este documento descreve a arquitetura vigente da **Horalis** no `HEAD` do reposi
 A Horalis é uma plataforma SaaS multi-tenant para gestão de agendamentos em clínicas médicas e odontológicas, composta por:
 
 - **Painel web da clínica** (renderizado no servidor) para recepção, profissionais e administradores gerenciarem agenda diária, agendamentos, pacientes, anexos de exames/documentos, profissionais e lista de espera;
-- **API REST JSON versionada (`/api/v1`)** consumida pelo aplicativo móvel do paciente (autenticação, consulta de horários livres, listagem, criação, reagendamento e cancelamento de consultas);
+- **API REST JSON versionada (`/api/v1`)** ([ADR-006](adrs/ADR-006-api-rest-versionada-no-monolito.md)) consumida pelo aplicativo móvel do paciente (autenticação, consulta de horários livres, listagem, criação, reagendamento e cancelamento de consultas);
 - **Pipeline assíncrono de lembretes** agendado periodicamente, responsável por notificar pacientes sobre consultas próximas via WhatsApp (canal principal) com fallback automático para SMS.
 
 O aplicativo mobile em si não faz parte deste repositório e atua apenas como cliente externo da API `/api/v1`.
@@ -29,7 +29,7 @@ Os serviços de suporte são:
 - **PostgreSQL 16** (Amazon RDS em produção; `postgres:16.15-alpine` no Compose): banco único compartilhado no schema `public` com isolamento lógico por `tenant_id` ([ADR-012](adrs/ADR-012-unificacao-multi-tenant-em-schema-unico-com-tenant-id.md)).
 - **Redis 7** (Amazon ElastiCache em produção; `redis:7.2.16-alpine` no Compose): broker de filas (`QUEUE_CONNECTION=redis`), armazenamento de sessões web (`SESSION_DRIVER=redis`, [ADR-010](adrs/ADR-010-externalizacao-de-sessoes-no-redis.md)), cache/locks de deduplicação (`CACHE_DRIVER=redis`) e rate limiting da API.
 - **Object Storage S3** (Amazon S3 em produção; `adobe/s3mock:4.7.0` em dev, bucket `horalis-anexos`): armazenamento privado de anexos acessados por URL pré-assinada ([ADR-009](adrs/ADR-009-armazenamento-de-anexos-no-s3-com-url-pre-assinada.md)).
-- **Integrações externas:** Meta WhatsApp Cloud API (`graph.facebook.com`) e Twilio SMS API (`api.twilio.com`) para envio de lembretes ([ADR-013](adrs/ADR-013-whatsapp-cloud-api-principal-com-fallback-sms.md)), além do **Sentry** (`sentry/sentry-laravel` v4) para rastreamento de erros ([ADR-003](adrs/ADR-003-rastreamento-de-erros-com-sentry.md)).
+- **Integrações externas:** Meta WhatsApp Cloud API (`graph.facebook.com`) e Twilio SMS API (`api.twilio.com`) atrás da interface `CanalLembrete` para envio de lembretes ([ADR-005](adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-013](adrs/ADR-013-whatsapp-cloud-api-principal-com-fallback-sms.md)), além do **Sentry** (`sentry/sentry-laravel` v4) para rastreamento de erros ([ADR-003](adrs/ADR-003-rastreamento-de-erros-com-sentry.md)).
 
 Diagramas C4 correspondentes ao estado atual estão disponíveis em [`docs/c4/`](c4/): [C1](c4/horalis-c1.puml), [C2](c4/horalis-c2.puml) e [C3](c4/horalis-c3.puml).
 
@@ -70,7 +70,7 @@ Dentro do contêiner da aplicação (`app/`), os módulos estão organizados por
 
 ---
 
-## 4. Fluxos principais
+## 4. Fluxo de requisição e fluxos assíncronos
 
 ### 4.1. Fluxo de requisição autenticada (Painel Web e API v1)
 
@@ -137,7 +137,7 @@ Todas as tabelas residem no schema `public` do PostgreSQL ([ADR-012](adrs/ADR-01
   - `GET /pacientes`, `GET /pacientes/busca` (por CPF), `GET /pacientes/{id}`, `POST /pacientes`
   - `GET /profissionais`, `GET /lista-espera`
 
-### 6.2. API REST v1 (`routes/api.php`, prefixo `/api/v1`)
+### 6.2. API REST v1 (`routes/api.php`, prefixo `/api/v1`, [ADR-006](adrs/ADR-006-api-rest-versionada-no-monolito.md))
 
 | Método e Rota | Autenticação | Finalidade |
 |---|---|---|
